@@ -15,6 +15,6 @@ Check the installed `@vlp/web-base` version and identify which component owns vi
 
 - Choose a modal for a short task or a drawer for longer work that benefits from page context. Use `CRUD_POPUP_SIZES` for entity panel width and form columns. `draggable` is modal-only.
 - In a controlled panel, publish visibility changes from `onOpenChange`. If a guard can refuse closure, call `api.close()` first. Keep the parent open until the change is confirmed.
-- In beta.57, `useCrudFormPanel` blocks early confirmation and ignores obsolete results. Check `isCurrent()` before side effects in `beforeReset`, and gate extra controls on `ready` and `submitting`.
+- In beta.58, `useCrudFormPanel` blocks early confirmation and ignores obsolete results. Check `isCurrent()` before side effects in `beforeReset`, and gate extra controls on `ready` and `submitting`.
 - For bespoke flows, prevent reentry before the first asynchronous step, release locks in `finally` and retain edits on failure. Never close a reopened panel from an older operation.
 - Verify mask click, Escape, cancellation, guard rejection, slow initialization, A → B switches with late A results, double confirmation during validation, failed save, retry and reopen.

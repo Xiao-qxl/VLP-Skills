@@ -4,6 +4,8 @@
 
 在 VConn 查 `src/api` 和目标功能附近的封装。在 Web-Base 查 `src/api/request.ts` 与 `runtime-src/packages/effects/request/src/request-client/preset-interceptors.ts`。当前产品的 `public/config.js` 提供生产接口前缀，开发期另查 `vite.config.ts` 代理。相同前缀只拼一次。
 
+在 beta.58 中，登录成功后认证模块会调用 `fetchUserInfo()`，把用户信息接口返回的 `sysAllDictItems` 写入字典仓库。补查失败时登录流程仍会继续。若首次登录后下拉框为空，先检查这次请求、字典数据和组件的 `dictKey`，避免在每个页面重复请求用户信息。
+
 | 后端契约 | 选项 | 泛型 T 表示的内容 |
 | --- | --- | --- |
 | 标准 `{ code: 200, result: ... }` | 默认 `responseReturn: 'data'` | 已解包的 `result`，调用处无需再读 `.result` 或 `.data` |

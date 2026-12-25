@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
-  "version": "2.1.3",
-  "webBaseVersion": "1.0.13-beta.57",
+  "version": "2.1.4",
+  "webBaseVersion": "1.0.13-beta.58",
   "skills": [
     {
       "name": "vlp-crud",
       "source": "vlp-crud",
-      "version": "2.0.3",
+      "version": "2.0.4",
       "agents": ["codex", "claude", "cursor", "copilot"],
       "entryScripts": ["scripts/check-crud.mjs", "scripts/check-exports.mjs"]
     },
@@ -20,14 +20,14 @@
     {
       "name": "vlp-popup",
       "source": "vlp-popup",
-      "version": "2.0.3",
+      "version": "2.0.4",
       "agents": ["codex", "claude", "cursor", "copilot"],
       "entryScripts": []
     },
     {
       "name": "vlp-form",
       "source": "vlp-form",
-      "version": "2.0.3",
+      "version": "2.0.4",
       "agents": ["codex", "claude", "cursor", "copilot"],
       "entryScripts": []
     },
@@ -55,7 +55,7 @@
     {
       "name": "vlp-api",
       "source": "vlp-api",
-      "version": "2.1.0",
+      "version": "2.1.1",
       "agents": ["codex", "claude", "cursor", "copilot"],
       "entryScripts": []
     },

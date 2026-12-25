@@ -1,0 +1,4 @@
+interface:
+  display_name: "VLP Data View"
+  short_description: "Build standalone VLP record views and CRUD view switching."
+  default_prompt: "Use $vlp-data-view to add a board and timeline to a VLP list while preserving its filters and selection."

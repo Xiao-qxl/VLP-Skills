@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { checkExports } from './check-exports.mjs';
 
 function printHelp() {
   console.log(`Check VLP CRUD source conventions.
@@ -58,7 +59,7 @@ function walk(target) {
   const result = [];
   for (const entry of fs.readdirSync(target, { withFileTypes: true })) {
     const file = path.join(target, entry.name);
-    if (entry.isDirectory()) result.push(...walk(file));
+    if (entry.isDirectory() && !['.git', '.tmp', 'node_modules', 'dist'].includes(entry.name)) result.push(...walk(file));
     else if (/\.(ts|vue)$/.test(entry.name)) result.push(file);
   }
   return result;
@@ -129,7 +130,7 @@ try {
     }
     for (const file of walk(root)) {
       const source = fs.readFileSync(file, 'utf8');
-      if (!/CrudPage|useCrudPage|CrudSchema|defineCrudSchema/.test(source)) continue;
+      if (!/CrudPage|CrudSchema|CrudMasterDetail|useCrudFormPanel/.test(source)) continue;
       const lines = source.split(/\r?\n/);
       for (const [label, pattern] of forbidden) {
         lines.forEach((line, index) => {
@@ -143,35 +144,7 @@ try {
     }
   }
 
-  const requiredExports = [
-    'createCrudApiAdapter',
-    'createCrudDuplicateCheckRule',
-    'createCrudUrls',
-    'createRequestCrudApiAdapter',
-    'createStandardCrudSchema',
-    'CrudMasterDetailEmpty',
-    'defineCrudSchema',
-    'useCrudPage',
-  ];
-  for (const relative of ['VLP-Web-Base/src/crud/index.ts', 'VLP-Web-Base/dist/crud/index.mjs']) {
-    const file = path.join(workspace, relative);
-    const source = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-    for (const symbol of requiredExports) {
-      if (!source.includes(symbol)) findings.push(`${relative}: missing export ${symbol}`);
-    }
-  }
-
-  const iconExports = [
-    ['VLP-Web-Base/runtime/icons/src/index.ts', 'export { default as VlpIcon }'],
-    ['VLP-Web-Base/runtime/icons/src/index.ts', "export * from './iconfont'"],
-    ['VLP-Web-Base/runtime/icons/src/iconfont.ts', 'registerVlpIconfont'],
-    ['VLP-Web-Base/runtime/icons/src/iconfont.ts', 'VlpIconfontOptions'],
-  ];
-  for (const [relative, symbol] of iconExports) {
-    const file = path.join(workspace, relative);
-    const source = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-    if (!source.includes(symbol)) findings.push(`${relative}: missing export ${symbol}`);
-  }
+  findings.push(...checkExports(workspace));
 
   if (findings.length) {
     console.error(findings.join('\n'));

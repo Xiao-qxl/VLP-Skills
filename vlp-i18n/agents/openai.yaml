@@ -1,0 +1,4 @@
+interface:
+  display_name: "VLP I18n"
+  short_description: "补齐 VLP 中英文文案，检查翻译键、占位符和运行时切换。"
+  default_prompt: "使用 $vlp-i18n 检查当前页面的中英文文案，补齐缺词并验证切换语言后的表单和标题。"

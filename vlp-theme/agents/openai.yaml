@@ -1,0 +1,4 @@
+interface:
+  display_name: "VLP Theme"
+  short_description: "让 VLP 自定义页面沿用产品的排版、间距、组件和明暗主题。"
+  default_prompt: "使用 $vlp-theme 对照相邻页面统一当前页面风格，保留自定义内容，验证明暗主题和窄屏。"

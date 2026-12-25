@@ -1,0 +1,4 @@
+interface:
+  display_name: "VLP API"
+  short_description: "接入 VLP 业务接口，核对请求参数、响应解包和分页适配。"
+  default_prompt: "使用 $vlp-api 对照现有接口契约，为 VConn 页面接入查询与分页并验证返回值。"

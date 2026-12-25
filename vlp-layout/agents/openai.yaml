@@ -1,0 +1,4 @@
+interface:
+  display_name: "VLP Layout"
+  short_description: "Build VLP master-detail pages and resizable panes."
+  default_prompt: "Use $vlp-layout to build a VLP master-detail page with independent child records and responsive split panes."

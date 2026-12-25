@@ -1,34 +1,17 @@
 ---
 name: vlp-table
-description: Build, refactor, or review non-standard data tables in VLP-Web/VConn-Web with the configured Vben VXE Grid adapter. Use for custom grids, proxy queries, search forms, cell renderers, toolbar slots, selection, inline behavior, and table API control; use vlp-crud for conventional CRUD pages.
+description: Build and review custom tables (自定义表格) in VLP-Web and VConn-Web. Use for antdv-next Table cells, row selection, server pagination, editable grids, or VXE proxy queries and renderers in configured apps. Use vlp-crud for standard entity management.
 ---
 
 # VLP Table
 
-Use the configured `useVbenVxeGrid` wrapper for bespoke tables. For a conventional list with search, pagination, create/edit/delete, import/export, or detail actions, use the CRUD abstraction instead of rebuilding it with VXE Grid.
+Choose the table from the data owner and the interactions the page needs.
 
-## Workflow
+- For an entity list with search, selection, mutations or detail panels, start with `CrudPage` and `useCrudPage` from `@vlp/web-base/crud`. Check the `#bodyCell` slot before replacing the table.
+- For a custom table with caller-owned rows or controls, use `Table` from `antdv-next`. Web-Base also registers it as `ATable`.
+- For supplied records shown as cards, tags, a kanban board, a timeline or a directory, check `@vlp/web-base/data-views`.
+- For grid-specific behavior, confirm the target application has a configured `useVbenVxeGrid` adapter. VConn does not install the Web-Base source adapter at startup. A successful plugin import alone cannot establish readiness.
 
-1. Decide whether the page is standard CRUD or genuinely requires direct grid control. Route standard CRUD work to `vlp-crud`.
-2. Inspect the target application's VXE adapter, API response shape, entity type, adjacent grids, and server pagination contract.
-3. Import `useVbenVxeGrid` and grid types through the application adapter when available. The adapter owns global defaults and registered cell renderers.
-4. Define `gridOptions` with typed columns and either `proxyConfig.ajax` for remote data or `tableData` for caller-owned local data.
-5. Put search fields in `formOptions`; do not enable native VXE `formConfig`.
-6. Use `toolbar-actions`, `toolbar-tools`, named cell slots, or registered cell renderers only for behavior the schema cannot express cleanly.
-7. Control refresh and loading through `gridApi.query`, `reload`, `setLoading`, and `setGridOptions`; do not reach into internal store or mutate rendered rows as a substitute for persistence.
-8. Verify initial load, query/reset, pagination, empty state, loading, selection, operation permissions, and narrow/mobile layout.
+Read [table patterns](references/table-patterns.md) for the Antdv example, pagination contract and VXE prerequisites.
 
-## Rules
-
-- Use the project's adapter rather than calling `setupVbenVxeTable` in a page. Global defaults and renderers are initialized once by the application.
-- The configured proxy response expects `{ items, total }` unless the target adapter or endpoint proves otherwise. Normalize incompatible APIs at the boundary.
-- Use `formOptions`, not `gridOptions.formConfig`; the wrapper replaces the native VXE form.
-- Use `CellTag`, `CellSwitch`, `CellImage`, `CellLink`, and `CellOperation` only when registered by the inspected adapter.
-- For `CellSwitch`, perform persistence in `attrs.beforeChange`; return `false` to reject the visual update.
-- Keep operation icons as unified icon strings and enforce access before rendering or executing actions.
-- Do not duplicate global pager, sizing, overflow, empty, loading, or toolbar-search behavior in each page.
-- Do not use a direct grid to recreate `CrudPage`, `CrudToolbarActions`, or CRUD selection plumbing.
-
-## Reference
-
-Read [references/table-patterns.md](references/table-patterns.md) before implementing or reviewing a direct table. It contains the decision boundary, remote/local patterns, form integration, renderers, slots, and API behavior.
+Keep a stable row key, explicit column types and one owner for loading, pagination and selection. Check the API's field names, total count and permission rules before wiring actions. Test empty and failed queries, stale responses, page-size changes, selection after filtering and narrow widths.

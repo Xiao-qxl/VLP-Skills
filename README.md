@@ -1,8 +1,10 @@
-# VLP Skills
+# VLP Skills 2.1
 
 `VLP-Skills` 是 VLP-Web/VConn-Web 的 Agent Skills 源仓库。技能正文遵循开放的 [Agent Skills 规范](https://agentskills.io/specification)，同一份 `SKILL.md` 可供 Codex、Claude Code、Cursor 和 GitHub Copilot 使用。
 
 平台专用文件只用于界面或安装适配。例如 `agents/openai.yaml` 是 Codex/OpenAI 的可选元数据，不影响其他 Agent 读取技能。
+
+本版包含 11 个技能，按 `@vlp/web-base@1.0.13-beta.57` 验证。2.1 新增接口、国际化、路由与页面风格四个技能。实际可用能力取决于业务项目解析到的安装包。联调时先确认包路径和 `exports`，发布前用独立安装的包复测。较早的 `beta.52` 发布包没有 `./auth` 入口，也缺少本版的表单回填保护和 `ready` 状态。
 
 ## 目录结构
 
@@ -12,6 +14,8 @@ VLP-Skills/
   scripts/
     install-skills.mjs
     validate-skills.mjs
+    validate-examples.mjs
+    check-locales.test.mjs
   vlp-crud/
     SKILL.md
     agents/
@@ -20,6 +24,7 @@ VLP-Skills/
       crud-patterns.md
     scripts/
       check-crud.mjs
+      check-exports.mjs
   vlp-popup/
     SKILL.md
     agents/openai.yaml
@@ -36,6 +41,31 @@ VLP-Skills/
     SKILL.md
     agents/openai.yaml
     references/icon-usage.md
+  vlp-data-view/
+    SKILL.md
+    agents/openai.yaml
+    references/data-view-patterns.md
+  vlp-layout/
+    SKILL.md
+    agents/openai.yaml
+    references/layout-patterns.md
+  vlp-api/
+    SKILL.md
+    agents/openai.yaml
+    references/api-patterns.md
+  vlp-i18n/
+    SKILL.md
+    agents/openai.yaml
+    references/i18n-patterns.md
+    scripts/check-locales.mjs
+  vlp-router/
+    SKILL.md
+    agents/openai.yaml
+    references/router-patterns.md
+  vlp-theme/
+    SKILL.md
+    agents/openai.yaml
+    references/theme-patterns.md
 ```
 
 `VLP-Skills` 是唯一维护源。项目或个人技能目录中的内容由安装器复制生成，不要直接修改生成副本。
@@ -98,13 +128,27 @@ npx skills add Xiao-qxl/VLP-Skills --skill vlp-crud
 
 | Skill | 适用场景 |
 | --- | --- |
-| `vlp-crud` | 标准列表、查询、分页、增删改查、导入导出、主从 CRUD |
-| `vlp-popup` | 模态框、抽屉、受控开关、连接组件、提交锁定、关闭守卫 |
+| `vlp-crud` | 标准管理页、查询分页、增删改查、适配器、权限、有效性、导入导出 |
+| `vlp-layout` | 主子表的目录、左右、上下、行内展开布局，自定义明细和独立分隔条 |
+| `vlp-data-view` | 卡片、标签、看板、时间轴、独立目录、CRUD 视图切换 |
+| `vlp-popup` | 实体编辑面板、模态框、抽屉、异步回填、提交锁定、关闭守卫 |
 | `vlp-form` | Schema 表单、校验、动态字段、远程/字典选项、值转换 |
-| `vlp-table` | 非标准 VXE Grid、代理查询、搜索表单、单元格渲染器和插槽 |
+| `vlp-table` | Antdv 自定义表格、可编辑单元格、已初始化的 VXE Grid 和代理查询 |
 | `vlp-icon` | Iconify、本地 SVG、Iconfont、统一尺寸与可访问性 |
+| [`vlp-api`](vlp-api/SKILL.md) | 请求封装、标准响应与直接 JSON、主子表参数、分页适配、上传下载 |
+| [`vlp-i18n`](vlp-i18n/SKILL.md) | 语言包归属、远程 UI 词条、动态翻译、中英文键与占位符检查 |
+| [`vlp-router`](vlp-router/SKILL.md) | 后端菜单与组件映射、插件路由、角色权限、路由合并与 403/404 排查 |
+| [`vlp-theme`](vlp-theme/SKILL.md) | 自定义页面风格、页面级标题栏和面板、主题变量、明暗模式与窄屏适配 |
 
-选择表格技能时，标准业务管理页优先 `vlp-crud`；只有需要直接控制 VXE Grid 的高定制表格才使用 `vlp-table`。模态框/抽屉内的复杂表单可同时使用 `vlp-popup` 和 `vlp-form`。
+标准业务管理页优先 `vlp-crud`。一套数据切换表格和看板时配合 `vlp-data-view`，选中父记录后加载独立明细时配合 `vlp-layout`。需要精细控制单元格或分页时使用 `vlp-table`，并先检查宿主是否完成 VXE 初始化。模态框或抽屉内的复杂表单可同时使用 `vlp-popup` 和 `vlp-form`。
+
+新建业务页时，`vlp-api` 核对接口，`vlp-router` 确认菜单和页面的对应关系，`vlp-i18n` 处理可切换的文案。`vlp-theme` 负责与同类页面对齐。已有设计稿、品牌图形或专用地图工具时，优先保留这些区域的特征，共用操作栏、控件、间距和状态反馈。
+
+例如可以直接提出以下需求。
+
+> 使用 $vlp-theme 对照现有监控页统一新页面的标题、工具栏和表格，保留我画的设备状态图，检查中英文、深色主题和窄屏。
+
+> 使用 $vlp-api、$vlp-router 和 $vlp-i18n 为车型查询接入已有接口和后端菜单，按品牌过滤，补齐中英文并核对无权限场景。
 
 ## 判断 Skill 是否触发
 
@@ -130,6 +174,22 @@ npx skills add Xiao-qxl/VLP-Skills --skill vlp-crud
 node VLP-Skills/scripts/validate-skills.mjs
 ```
 
+在包含 `VLP-Web-Base`、`VConn-Web` 的工作区根目录运行以下检查。两个项目均需安装依赖，基座需已构建。
+
+```text
+node VLP-Skills/scripts/validate-examples.mjs --workspace .
+```
+
+该命令检查基座与消费端包的公开导出和页面共享样式类，再提取清单中所有技能带有 `<!-- vlp-check -->` 标记的完整 TypeScript 或 Vue 示例，使用 VConn 的 `vue-tsc` 和项目配置编译。临时文件仅写入 VConn 的 `.tmp`，结束后清理。示例不会发起业务请求。更新参考资料时，将标记单独写在完整代码块上一行。每个技能至少保留一段可独立编译的示例。
+
+按项目检查静态语言包。省略命名空间时会比较两个语种下的全部顶层 JSON 文件。检查器报告缺失、空文案和简单占位符差异。远程词条及切换效果需在应用中核对。
+
+```text
+node VLP-Skills/vlp-i18n/scripts/check-locales.mjs VConn-Web/src/locales/langs
+node VLP-Skills/vlp-i18n/scripts/check-locales.mjs VLP-Web-Base/src/locales/langs crud personal
+node --test VLP-Skills/scripts/check-locales.test.mjs
+```
+
 检查 CRUD 页面：
 
 ```text
@@ -145,4 +205,4 @@ node VLP-Skills/vlp-crud/scripts/check-crud.mjs --workspace . <target> --typeche
 - 项目长期约束、架构说明和协作进度放在根目录 `AGENTS.md`、`HANDOFF.md` 或 `docs` 中。
 - `SKILL.md` 保持精简，详细示例进入 `references`，确定性检查进入 `scripts`。
 - 核心正文不得依赖某个 Agent 的专用工具、绝对路径或安装目录结构。
-- 更新技能后运行统一验证器，再用 `--force` 刷新项目级副本。
+- 更新技能后运行结构、示例和 CRUD 检查，再用 `--force` 刷新已安装副本。个人共享目录 `~/.agents/skills` 可用 `--scope project --workspace <用户主目录>` 指向该目录，已有的代理目录链接可继续使用。

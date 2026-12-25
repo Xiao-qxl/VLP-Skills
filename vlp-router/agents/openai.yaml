@@ -1,0 +1,4 @@
+interface:
+  display_name: "VLP Router"
+  short_description: "接入 VLP 菜单与页面，排查组件路径、路由合并和权限问题。"
+  default_prompt: "使用 $vlp-router 核对当前页面的菜单来源、组件路径与权限，验证直接访问和刷新。"

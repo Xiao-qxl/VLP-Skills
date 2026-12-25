@@ -1,35 +1,20 @@
 ---
 name: vlp-popup
-description: Build, refactor, or review modal and drawer workflows in VLP-Web/VConn-Web with useVbenModal and useVbenDrawer. Use for form dialogs, detail drawers, connected popup components, async submission, open-state synchronization, nested popups, and close guards.
+description: Build or review VLP-Web and VConn-Web modals, drawers and custom CRUD form panels. Use for 弹窗, 抽屉, useCrudFormPanel, useVbenModal, useVbenDrawer, controlled or connected components, async confirmation, stale data and close guards.
 ---
 
 # VLP Popup
 
-Use `useVbenModal` and `useVbenDrawer` from `@vlp/web-base/common-ui`. Treat the returned component and API as one unit; render the component once and control it through the API.
+Check the installed `@vlp/web-base` version and identify which component owns visibility, record identity and saving. Read [popup patterns](references/popup-patterns.md) for a custom entity editor, guarded drawer and connected component conventions.
 
-## Workflow
+| Workflow | Use |
+| --- | --- |
+| Standard CRUD add, edit or copy | `createStandardCrudSchema` with `formFields` and `form.display`. Let `CrudPage` render and submit its automatic editor. |
+| Entity editor with custom options, fields or header | `useCrudFormPanel` from `@vlp/web-base/crud`. In CRUD, render it through `#form-drawer` and return the promise from the slot's `submit` callback. |
+| Independent dialog, detail drawer, dirty guard or nested workflow | `useVbenModal` or `useVbenDrawer` from `@vlp/web-base/common-ui`. Render the returned component once and drive it through its API. A simple destructive confirmation can use the established `Modal.confirm` convention. |
 
-1. Inspect nearby popup components and the target app's public imports before editing.
-2. Choose a modal for short, focused decisions or compact forms. Choose a drawer for longer forms, details, or workflows that benefit from preserved page context.
-3. Choose one ownership model:
-   - Local popup: declare `[Modal, modalApi]` or `[Drawer, drawerApi]` in the same component.
-   - Extracted popup: the parent uses `connectedComponent`; the child owns its popup options and content.
-   - Controlled component: accept `open`, emit `update:open`, and synchronize the external state with the popup API.
-4. Pass records or context with `api.setData(payload).open()` and read them with `api.getData<T>()` when using a connected popup. For ordinary controlled children, typed props are also valid.
-5. Put validation and persistence in `onConfirm`. Set `submitting`/`confirmLoading` or call `lock()` for the whole async operation, clear it in `finally`, then close only after success.
-6. Keep titles, locale text, mode, and other reactive options synchronized with `api.setState(...)`.
-7. Verify cancel, mask click, Escape, duplicate submit, validation failure, success, error, and reopen behavior.
-
-## Rules
-
-- Do not build feature dialogs with raw `<a-modal>` or `<a-drawer>` when the VLP popup API fits. Static confirmation helpers such as `Modal.confirm` remain appropriate for a simple destructive confirmation.
-- Do not bind a second visibility mechanism directly to the rendered popup. Use `open()`/`close()` and `onOpenChange` to keep one source of truth.
-- Use `onBeforeClose` when dirty state or an in-flight operation may block closing.
-- Use `destroyOnClose` when content must be recreated; otherwise reset stale form or selection state explicitly on each open.
-- Do not leave the popup locked after a rejected request. Loading state must be released in `finally`.
-- When `connectedComponent` is used, configure popup state inside the connected child or through its API; do not also pass popup-state props from the parent.
-- Keep nested popup APIs distinct and close only the active layer.
-
-## Reference
-
-Read [references/popup-patterns.md](references/popup-patterns.md) before implementing or reviewing a popup. It contains local, controlled, connected, form-submit, detail, and close-guard patterns.
+- Choose a modal for a short task or a drawer for longer work that benefits from page context. Use `CRUD_POPUP_SIZES` for entity panel width and form columns. `draggable` is modal-only.
+- In a controlled panel, publish visibility changes from `onOpenChange`. If a guard can refuse closure, call `api.close()` first. Keep the parent open until the change is confirmed.
+- In beta.57, `useCrudFormPanel` blocks early confirmation and ignores obsolete results. Check `isCurrent()` before side effects in `beforeReset`, and gate extra controls on `ready` and `submitting`.
+- For bespoke flows, prevent reentry before the first asynchronous step, release locks in `finally` and retain edits on failure. Never close a reopened panel from an older operation.
+- Verify mask click, Escape, cancellation, guard rejection, slow initialization, A → B switches with late A results, double confirmation during validation, failed save, retry and reopen.

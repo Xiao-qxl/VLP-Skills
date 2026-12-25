@@ -1,171 +1,104 @@
-# Table Patterns
+# Table patterns
 
-## Choose the table layer
+## VConn custom table
 
-| Need | Use |
-| --- | --- |
-| Standard entity list, search, pagination, form panel, row actions | `CrudPage` / `useCrudPage` via `vlp-crud` |
-| Highly custom columns, editable cells, unusual proxy behavior, or grid-specific events | configured `useVbenVxeGrid` |
-| Small static presentation with no grid behavior | semantic markup or an Antdv table when an adjacent feature establishes that convention |
+A parent can fetch a small set of records and pass them to a read-only table. Here the parent supplies localized headings. The component uses public imports and keeps the row ID separate from the displayed name.
 
-Direct VXE Grid is an escape hatch for table-specific behavior, not the default CRUD page generator.
-
-## Adapter boundary
-
-VLP-Web-Base configures the grid in `src/adapter/vxe-table`. That adapter supplies:
-
-- centered, resizable, small columns with overflow handling;
-- proxy defaults and `{ items, total }` response mapping;
-- pager defaults and mobile layouts;
-- the VLP form adapter for search;
-- `CellImage`, `CellLink`, `CellTag`, `CellSwitch`, and `CellOperation`;
-- unified icons inside operation rendering.
-
-Feature code inside that app should import from its adapter. In an L3 product, inspect its established public import before adding a grid. Never import a runtime source file or initialize global VXE configuration in a feature page.
-
-## Remote grid
-
+<!-- vlp-check -->
 ```vue
 <script setup lang="ts">
-import type { VxeTableGridOptions } from '#/adapter/vxe-table';
-import { useVbenVxeGrid } from '#/adapter/vxe-table';
+import { computed } from 'vue';
+import { Table as ATable, Tag as ATag, type TableColumnsType } from 'antdv-next';
+import { useI18n } from '@vlp/web-base/locales';
 
-interface Row {
+interface DeviceRow {
   id: string;
   name: string;
-  status: number;
+  enabled: boolean;
 }
 
-const gridOptions: VxeTableGridOptions<Row> = {
-  columns: [
-    { field: 'name', title: '名称' },
-    { cellRender: { name: 'CellTag' }, field: 'status', title: '状态' },
-    {
-      cellRender: {
-        attrs: { nameField: 'name', onClick: handleOperation },
-        name: 'CellOperation',
-        options: ['edit', 'delete'],
-      },
-      field: 'operation',
-      fixed: 'right',
-      title: '操作',
-      width: 160,
-    },
-  ],
-  pagerConfig: {},
-  proxyConfig: {
-    ajax: {
-      query: async ({ page }, formValues) => {
-        const result = await getList({
-          ...formValues,
-          pageNo: page.currentPage,
-          pageSize: page.pageSize,
-        });
-        return { items: result.records, total: result.total };
-      },
-    },
-  },
-  toolbarConfig: { search: true },
-};
-
-const [Grid, gridApi] = useVbenVxeGrid<Row>({
-  formOptions: {
-    schema: [
-      { component: 'Input', fieldName: 'name', label: '名称' },
-    ],
-  },
-  gridOptions,
-  tableTitle: '记录',
-});
-
-function handleOperation({ code, row }: { code: string; row: Row }) {
-  if (code === 'edit') edit(row);
-  if (code === 'delete') remove(row);
-}
+const props = defineProps<{
+  rows: DeviceRow[];
+  loading: boolean;
+  nameTitle: string;
+  statusTitle: string;
+}>();
+const { t } = useI18n();
+const columns = computed<TableColumnsType<DeviceRow>>(() => [
+  { key: 'name', dataIndex: 'name', title: props.nameTitle },
+  { key: 'enabled', dataIndex: 'enabled', title: props.statusTitle, width: 120 },
+]);
 </script>
 
 <template>
-  <Grid />
+  <ATable
+    row-key="id"
+    :columns="columns"
+    :data-source="props.rows"
+    :loading="props.loading"
+    :pagination="false"
+  >
+    <template #bodyCell="{ column, record, text }">
+      <ATag v-if="column.key === 'enabled'" :color="record.enabled ? 'success' : 'default'">
+        {{ t(record.enabled ? 'common.enabled' : 'common.disabled') }}
+      </ATag>
+      <template v-else>{{ text }}</template>
+    </template>
+  </ATable>
 </template>
 ```
 
-Confirm the actual VXE proxy callback signature and endpoint pagination names in the installed version or an adjacent implementation. The example shows the project response normalization, not a universal backend contract.
+For a standard CRUD page, put status formatting in the schema with `valueType: 'status'`. Reserve custom cells for additional behavior.
 
-The example uses VLP-Web-Base's configured `#/*` alias. If the target package does not expose that alias, use its established relative or public adapter import.
+## Server pagination and selection
 
-## Local data
+- Bind a controlled `pagination` object with `current`, `pageSize` and the server's `total`. When the parent already renders a pager, keep `:pagination="false"` on the table.
+- Antdv emits `change(pagination, filters, sorter, extra)`. Map the page and allowed sort fields to the endpoint. Reset to page one for a new filter. Preserve a returned total of zero.
+- Keep only the latest query's rows, total and loading state. Invalidate pending requests when the context changes or clears.
+- Use `rowSelection.selectedRowKeys` and `rowSelection.onChange` for controlled selection. Decide explicitly whether selection survives a page change. Clear incompatible IDs when the parent changes.
+- Keep pending edits separate from incoming rows and gate mutations by permission. After deleting the last row of a page, reconcile the current page with the new total.
 
-For caller-owned data, pass `tableData` and omit `proxyConfig.ajax`. Update through reactive props or `gridApi.setGridOptions`; do not mix local `tableData` with a remote proxy unless the wrapper's behavior is explicitly required and tested.
+## VXE prerequisites
 
-## Search form
+Inside Web-Base the module `src/adapter/vxe-table.ts` calls `setupVbenVxeTable`, supplies the form factory, sets defaults and registers renderers. Its source alias `#/adapter/vxe-table` resolves within Web-Base. VConn's `#/*` belongs to VConn itself.
 
-`formOptions` uses the same schema as `vlp-form`. The wrapper automatically:
+The public `@vlp/web-base/plugins/vxe-table` export contains the raw wrapper and its types. The wrapper calls `useTableForm` even with no search fields. Check for setup with `useVbenForm` or an application provider supplying that factory, plus any renderer registrations. Without setup, use the Antdv pattern above or address VXE initialization at the application boundary if the task requires VXE.
 
-- renders compact search actions;
-- reloads with current form values on submit;
-- resets and reloads on reset;
-- includes the latest values in later proxy queries;
-- supports the toolbar search toggle when `toolbarConfig.search` is true.
+## Configured VXE grids
 
-Prefix custom form slots with `form-`, for example a form schema slot named `tenant` is provided as `#form-tenant` on `<Grid>`.
+Use the application's configured hook. Pass the following options as `gridOptions` only after confirming the adapter maps `items` and `total`. The example maps a server contract with `pageNo`, `pageSize` and `records`.
 
-## Registered renderers
-
-### CellTag
-
+<!-- vlp-check -->
 ```ts
-cellRender: {
-  name: 'CellTag',
-  options: [
-    { color: 'success', label: '启用', value: 1 },
-    { color: 'error', label: '禁用', value: 0 },
-  ],
-}
-```
+import type { VxeTableGridOptions } from '@vlp/web-base/plugins/vxe-table';
 
-### CellSwitch
+interface Row { id: string; name: string }
+type FetchPage = (query: { pageNo: number; pageSize: number; name?: string }) =>
+  Promise<{ records: Row[]; total: number }>;
 
-```ts
-cellRender: {
-  attrs: {
-    async beforeChange(value: number, row: Row) {
-      await updateStatus({ id: row.id, status: value });
-      return true;
+export function gridOptions(fetchPage: FetchPage, nameTitle: string): VxeTableGridOptions<Row> {
+  return {
+    columns: [{ field: 'name', title: nameTitle }],
+    rowConfig: { keyField: 'id' },
+    pagerConfig: {},
+    proxyConfig: {
+      ajax: {
+        query: async ({ page }, formValues) => {
+          const result = await fetchPage({
+            name: formValues?.name,
+            pageNo: page.currentPage,
+            pageSize: page.pageSize,
+          });
+          return { items: result.records, total: result.total };
+        },
+      },
     },
-  },
-  name: 'CellSwitch',
+  };
 }
 ```
 
-Return `false` when the server rejects a change without throwing. The renderer owns its per-row loading flag.
-
-### CellOperation
-
-Options may be preset strings or objects. Object properties may be functions of the row; `show: false` removes an operation. The delete preset renders a confirmation and uses `nameField` in its message.
-
-```ts
-options: [
-  'edit',
-  {
-    code: 'history',
-    icon: 'ant-design:history-outlined',
-    show: (row: Row) => canViewHistory(row),
-    text: '历史',
-  },
-  'delete',
-]
-```
-
-## Slots and API
-
-Use `#table-title`, `#toolbar-actions`, and `#toolbar-tools` for toolbar composition. Native grid slots other than the wrapper-reserved form/loading/empty slots are delegated.
-
-Use:
-
-- `gridApi.query(params)` to query without resetting grid state;
-- `gridApi.reload(params)` when a mutation or search should reload;
-- `gridApi.setLoading(boolean)` for caller-owned asynchronous work;
-- `gridApi.setGridOptions(partial)` for runtime option changes;
-- `gridApi.toggleSearchForm(show?)` for explicit search visibility.
-
-After deletion, account for an empty last page according to the endpoint and VXE proxy behavior; do not assume the current page remains valid.
+- Use `formOptions.schema` for search. The wrapper disables native `gridOptions.formConfig`. Enable `toolbarConfig.search` to toggle the search form. A field slot named `tenant` becomes `#form-tenant`.
+- For local rows omit the proxy and set `gridOptions.data`, updating it with `gridApi.setGridOptions({ data: rows })`. Existing code using the wrapper's top-level `tableData` updates it via `gridApi.setState({ tableData: rows })`. Keep one data source and verify clearing the final row.
+- Use `gridApi.query(params)` to refresh the current query and `gridApi.reload(params)` to reload after search or reset. Use `setLoading` for caller-owned work.
+- Compose the toolbar through `#table-title`, `#toolbar-actions` and `#toolbar-tools`.
+- Check which renderers are registered. The Web-Base adapter defines `CellTag`, `CellImage`, `CellLink`, `CellSwitch` and `CellOperation`. Persist a switch in `attrs.beforeChange(value, row)` and return `false` to reject the change. For operations, `show(row)` controls visibility and `attrs.onClick({ code, row })` receives the action. The delete preset uses `attrs.nameField` for its confirmation.

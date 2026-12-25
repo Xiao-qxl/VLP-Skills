@@ -1,187 +1,109 @@
-# VLP CRUD Patterns
+# VLP CRUD patterns
 
-## API Selection
+## A standard page
 
-Use standard URLs when endpoints follow `/list`, `/add`, `/copy`, `/edit`, `/deleteById`, `/deleteBatch`, `/exportExcel`, and `/importExcel`:
+This illustrative endpoint accepts the standard list and mutation URLs, supports duplicate checks and uses numeric validity. Replace the endpoint, access prefix, dictionary key and translations with those confirmed in the target project. Split the schema factory from the page in production.
 
-```ts
-const urls = createCrudUrls('/fleet/station');
-const api = createRequestCrudApiAdapter<StationRecord>(urls, {
-  contextParams: () => ({ mapId: props.mainId }),
-});
-```
+<!-- vlp-check -->
+```vue
+<script setup lang="ts">
+import {
+  CRUD_POPUP_SIZES, CrudPage, createCrudDuplicateCheckRule,
+  createCrudSearchFormConfig, createCrudUpdateTimeColumn, createCrudUrls,
+  createCrudValidStatusColumn, createRequestCrudApiAdapter,
+  createStandardCrudSchema, useCrudPage,
+} from '@vlp/web-base/crud';
+import { $t } from '@vlp/web-base/locales';
 
-`contextParams` is resolved for every request and is applied to list, create, edit, copy, import, and export. Use `appendPayload` only for payload transformations unrelated to context.
-
-Pass an existing API module to `useCrudPage` when methods already exist. Use `apiResolveOptions.methodMap` only for names that cannot be detected. Use `createCrudApiAdapter` when mapping query parameters, normalizing list rows, or converting form payloads.
-
-## Typed Schema
-
-```ts
-export interface StationRecord {
-  id?: string;
-  isValid?: number;
-  stationCode?: string;
-  stationName?: string;
+interface Station {
+  id: string;
+  stationCode: string;
+  isValid: 0 | 1;
   updateTime?: string;
 }
 
-export const stationCrudSchema = createStandardCrudSchema<StationRecord>({
-  name: 'station',
+const urls = createCrudUrls('/fleet/station');
+const schema = createStandardCrudSchema<Station>({
+  name: 'fleet-station',
+  title: () => $t('ui.station'),
   rowKey: 'id',
-  enableSelection: true,
+  access: 'FleetStation',
   queryForm: [
-    {
-      component: 'Input',
-      field: 'stationCode',
-      label: () => $t('ui.stationCode'),
-      queryMode: 'fuzzy',
-    },
+    { field: 'stationCode', label: () => $t('ui.stationCode'), component: 'Input', queryMode: 'fuzzy' },
   ],
   tableColumns: [
     { dataIndex: 'stationCode', title: () => $t('ui.stationCode') },
-    {
-      dataIndex: 'isValid',
+    createCrudValidStatusColumn<Station>({
       title: () => $t('ui.isValid'),
-      valueType: 'status',
+      enabledText: () => $t('common.enabled'),
+      disabledText: () => $t('common.disabled'),
+    }),
+    createCrudUpdateTimeColumn<Station>(() => $t('ui.updateTime')),
+  ],
+  formFields: [
+    {
+      field: 'stationCode', component: 'Input', required: true,
+      label: () => $t('ui.stationCode'),
+      rules: createCrudDuplicateCheckRule({ field: 'stationCode', url: urls.duplicateCheck }),
+    },
+    {
+      field: 'isValid', component: 'DictSelect', defaultValue: 1,
+      componentProps: { dictKey: 'isValid', stringToNumber: true },
+      label: () => $t('ui.isValid'), required: true,
     },
   ],
-  drawer: {
-    detail: { enabled: true },
-    form: {
-      enabled: true,
-      fields: [
-        {
-          component: 'Input',
-          field: 'stationCode',
-          label: () => $t('ui.stationCode'),
-          required: true,
-        },
-        {
-          component: 'DictSelect',
-          componentProps: { dictKey: 'isValid', stringToNumber: true },
-          defaultValue: 1,
-          field: 'isValid',
-          label: () => $t('ui.isValid'),
-          required: true,
-        },
-      ],
-      title: () => $t('ui.station'),
-      wrapperClass: 'grid-cols-2',
-    },
+  form: {
+    display: 'modal',
+    panelClass: CRUD_POPUP_SIZES.md.widthClass,
+    wrapperClass: CRUD_POPUP_SIZES.md.gridClass,
   },
-  rowActions: ['edit', 'delete'],
-  toolbarActions: ['create', 'copy', 'batchDelete'],
+  detail: { enabled: true },
+  rowActions: ['detail', 'edit', 'delete'],
+  toolbarActions: ['create', 'copy', 'batchDelete', 'refresh'],
 });
-```
 
-## Field Mapping
-
-| Backend field | Form component | Table behavior |
-| --- | --- | --- |
-| Text/code | `Input` or `Textarea` | Plain column |
-| Integer/decimal | `InputNumber` | Plain column |
-| `sysAllDictItems` dictionary | `DictSelect` with `dictKey` | Use backend `*_dictText` when present |
-| Remote options | `ApiSelect` with dynamic `componentProps` | Display returned text field |
-| Binary status | `DictSelect` with `stringToNumber` | `valueType: 'status'` |
-| Primary key | No form field | Configure only as `rowKey` |
-
-Use `formItemClass` for grid spans. Use `dependencies` for conditional required, disabled, show, or rule behavior. Use `createCrudDuplicateCheckRule` for the standard duplicate-check endpoint.
-
-## Icons
-
-Use the unified icon component for commands or custom slots:
-
-```vue
-<script setup lang="ts">
-import { VlpIcon } from '@vlp/web-base/icons';
+const crud = useCrudPage<Station>({
+  schema,
+  api: createRequestCrudApiAdapter<Station>(urls),
+  load: { immediate: true },
+  searchForm: createCrudSearchFormConfig({ commonConfig: { labelWidth: 80 } }),
+});
 </script>
 
 <template>
-  <VlpIcon icon="ant-design:reload-outlined" />
-  <VlpIcon icon="svg:download" />
-  <VlpIcon icon="iconfont:icon-qiyeweixin3" />
+  <CrudPage :model="crud" />
 </template>
 ```
 
-| Source | `VlpIcon` value | Ownership |
-| --- | --- | --- |
-| Iconify | `collection:icon-name` | Page or schema |
-| Local SVG | `svg:file-name` | Shared icon package |
-| Iconfont | `iconfont:symbol-id` | Script registered by the product application |
-| Vue component | `:icon="Component"` | Use only when a string icon source is unavailable |
+The standard factory builds `drawer.form` from `title` and `formFields` and disables detail by default. For a custom form with no generated fields, set `formFields: []` and `form: { enabled: true }` so the form slot renders. For read-only pages remove create, copy, edit and delete explicitly. Use `defineCrudSchema<T>()` when supplying the entire `queryForm`, `tableColumns`, `name`, `rowKey` and optional `drawer` directly.
 
-Toolbar action configuration stays data-only:
+## Request strategy
 
-```ts
-toolbarActions: [
-  'create',
-  {
-    icon: 'ant-design:reload-outlined',
-    key: 'refresh',
-    label: $t('common.refresh'),
-    onClick: () => crud.fetchList(),
-  },
-],
-```
+| API shape | Mapping |
+| --- | --- |
+| Conventional URLs | `createCrudUrls(prefix, overrides)` and `createRequestCrudApiAdapter<T>(urls, options)` |
+| Module with `getStationList` or other named functions | Pass as `api` with optional `apiResolveOptions.methodMap`, `listPayloadPath` or `mapListResult` |
+| API with its own `list` function | Treated as a complete adapter. It must already return `{ items, total }`. Method discovery and `apiResolveOptions` are bypassed. |
+| Nonstandard query/response | `createCrudApiAdapter` with `mapListQuery` and `mapListResult`. Without the latter the result passes through. |
 
-Do not initialize Iconfont scripts in a page. The product plugin calls `registerVlpIconfont()` once. Do not generate direct `IconifyIcon`, legacy `SvgIcon`, `createFromIconfontCN`, or Antdv icon imports in CRUD code.
+- Request and named-method adapters accept arrays, `records` or `items`, including under `result`. A server total of zero is valid. Configure `listDataFieldCandidates` and `listTotalField` when needed. Normalize custom adapters explicitly.
+- The query controller supplies `pageNo`, `pageSize`, `column` and `order` and wraps nonempty fuzzy strings in asterisks. Avoid double transformation. Request adapter options include `transformQuery`, `transformListItem`, `transformPayload`, `requestMethod` and per-action `requestParams`.
+- `createCrudUrls` generates `/copy` even if the server has no copy endpoint. Use `{ copy: undefined }` to let the model drop the row key and call create. With copy enabled the edited payload goes to `copyFromForm` by PUT. Check delete and batch-delete support separately. Only expose Excel import/export when supported.
+- Request `contextParams` is evaluated per request, including deletes, import and export. For duplicate checks pass the same parent key via `extraValues`. With only `field` and `url` the rule factory receives CRUD mode and record automatically.
 
-## Thin Page
+## Actions and forms
 
-```ts
-const props = withDefaults(defineProps<{ mainId?: string }>(), { mainId: '' });
-const urls = createCrudUrls('/fleet/station');
-const crud = useCrudPage<StationRecord>({
-  api: createRequestCrudApiAdapter(urls, {
-    contextParams: () => ({ mapId: props.mainId }),
-  }),
-  load: {
-    enabled: () => Boolean(props.mainId),
-    watch: () => props.mainId,
-  },
-  schema: stationCrudSchema,
-});
-```
+- A string `access` prefix maps create/copy to `:Add`, edit to `:Edit` and delete/batchDelete to `:Delete`. Use an explicit access object for different codes and import/export permissions. Custom actions use their own `access`. Check server permissions independently.
+- Use `createCrudUpdateByColumn`, `createCrudUpdateTimeColumn` and `createCrudValidStatusColumn` for common columns. `createCrudDeleteActions` builds confirmation text from `label` and `messagePrefix`. A status column alone displays a value.
+- To toggle a status column, set `validity: { label, update, updateBatch }` with the real handlers. They receive a string ID or string ID array and a numeric `0 | 1`. Batch actions appear when `updateBatch` is configured. Use `canToggle` and `canBatchToggle` for row constraints. The default field is `isValid` and permission defaults to edit. Use `form.headerSwitchField` for a matching header switch.
+- `#form-drawer` supplies `open`, `mode`, `record`, `close`, `submit` and `success`. Pass the slot's `submit` to your editor. In beta.57 a successful write releases the lock and closes its editor before `afterSubmit`, the optional list refresh and `drawer.onFormSuccess`. A failed callback or refresh shows a warning and lets the remaining steps run. Retry only the failed step. Reserve `mutation.onError` for preparation and write failures. The three callbacks expire when the editor closes or is replaced. A custom panel may display copy as create. Keep the original copy mode in the model. `mutation` supports `transformPayload`, `beforeSubmit`, `afterSubmit`, `onError` and `refetch`.
 
-Render context-dependent CRUD only after a parent is selected:
+## Master/detail and views
 
-```vue
-<CrudPage v-if="mainId" :model="crud" height="420px" layout-mode="fixed" />
-```
+For standard details create a child model inside `createDetail(parent)` and capture `parent.id`. Inline rows can be open concurrently. For a bespoke child render `#detail="{ record, panelProps }"`. Examples in a paired checkout include `src/views/system/dict/index.vue` and `src/views/system/role/list.vue` in Web-Base.
 
-## Master-Detail
+When an external parent owns selection, use a computed ID such as `computed(() => parent.selectedRow.value?.id ?? '')` so zero remains valid. Bind `contextParams: () => ({ parentId: parentId.value })`, `load: { enabled: () => parentId.value !== '', watch: parentId }` and render the child only when the ID is present. In beta.57 switching parents clears old rows and selection immediately, closes open editors and invalidates pending loads and submissions. Switching from A to B and back to A within one tick reloads A once. Watch stable keys so re-fetching the same parent preserves the editor. Include every reload dependency in `watch` if supplied.
 
-Keep tightly coupled master and detail CRUD models in one composition page. Keep their schemas in separate files:
+`CrudMasterDetailEmpty` is available outside the automatic layout. A disabled load clears data by default. Explicit `fetchList()` still requests data. Discarding late results cannot cancel a request the server already received.
 
-```ts
-const selectedParentRow = parentCrud.selectedRow;
-const parentId = computed(() => `${selectedParentRow.value?.id || ''}`);
-
-const childCrud = useCrudPage<ChildRecord>({
-  api: createRequestCrudApiAdapter(childUrls, {
-    contextParams: () => ({ parentId: parentId.value }),
-  }),
-  load: {
-    enabled: () => Boolean(parentId.value),
-    watch: selectedParentRow,
-  },
-  schema: childCrudSchema,
-});
-```
-
-```vue
-<CrudPage :model="parentCrud" />
-<CrudPage v-if="parentId" :model="childCrud" />
-<CrudMasterDetailEmpty v-else :master-name="$t('ui.parent')" />
-```
-
-Do not add a module-specific relation hook. Do not extract a child Vue file that only initializes and renders one `CrudPage`. Extract it only for reusable UI, complex slots, dialogs, or independent state.
-
-## Verification
-
-- Verify search/reset, pagination, sorting, create, edit, copy, delete, batch delete, import, export, dictionaries, remote options, and duplicate checks in scope.
-- Verify custom icons render through `VlpIcon`; for Iconfont, verify the application has registered its script once.
-- Verify a context-dependent page cannot create data before its parent is selected.
-- Build `VLP-Web-Base` after changing public exports and confirm `dist/crud/index.mjs` and declarations contain them.
-- Typecheck both projects and run `scripts/check-crud.mjs` on generated or migrated paths.
+Use `schema.view` for table/card/tags/kanban/timeline switching on the current page. `directory` belongs to master/detail layouts. For standalone records see `@vlp/web-base/data-views`. Persisted view choices use route and schema name, so choose stable, distinct names.
